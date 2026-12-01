@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#101418">
+<title>Today</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+  :root {
+    --bg: #101418;
+    --card: #1a2027;
+    --hairline: #262e38;
+    --text: #e9edf1;
+    --muted: #8b96a3;
+    --faint: #5b6672;
+    --green: #3ecf8e;
+    --green-dim: #2a6b4e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { background: var(--bg); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    max-width: 480px;
+    margin: 0 auto;
+    padding: calc(env(safe-area-inset-top, 0px) + 28px) 20px calc(env(safe-area-inset-bottom, 0px) + 40px);
+    min-height: 100vh;
+  }
+  .date { color: var(--muted); font-size: 14px; letter-spacing: .02em; }
+  h1 { font-size: 32px; font-weight: 700; margin-top: 2px; letter-spacing: -0.02em; }
+  .progress { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .progress b { color: var(--green); font-weight: 600; }
+
+  .section-label {
+    color: var(--faint); font-size: 11px; font-weight: 600;
+    letter-spacing: .12em; text-transform: uppercase;
+    margin: 30px 4px 8px;
+  }
+  .card { background: var(--card); border-radius: 16px; overflow: hidden; }
+  .row {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 16px; cursor: pointer; user-select: none;
+  }
+  .row + .row { border-top: 1px solid var(--hairline); }
+  .circle {
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 2px solid var(--faint); flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background .15s, border-color .15s;
+  }
+  .row.done .circle { background: var(--green); border-color: var(--green); }
+  .row.done .circle::after {
+    content: ""; width: 7px; height: 12px;
+    border: solid #101418; border-width: 0 2.5px 2.5px 0;
+    transform: rotate(45deg) translate(-1px, -1px);
+  }
+  .name { flex: 1; font-size: 16px; }
+  .row.done .name { color: var(--faint); text-decoration: line-through; text-decoration-color: var(--faint); }
+  .time { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .row.done .time { color: var(--faint); }
+  .empty { color: var(--faint); font-size: 14px; padding: 16px; }
+
+  .newbtn {
+    display: block; width: 100%; margin-top: 28px; padding: 15px;
+    background: var(--card); border: none; border-radius: 16px;
+    color: var(--green); font-size: 16px; font-weight: 600; cursor: pointer;
+  }
+  .linkbtn {
+    display: block; margin: 14px auto 0; padding: 10px;
+    background: none; border: none; color: var(--faint);
+    font-size: 14px; cursor: pointer;
+  }
+
+  /* form + manage views */
+  .backbtn {
+    background: none; border: none; color: var(--green);
+    font-size: 16px; cursor: pointer; padding: 0; margin-bottom: 18px;
+  }
+  h2 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; margin-bottom: 20px; }
+  label.f { display: block; color: var(--muted); font-size: 13px; margin: 18px 4px 6px; }
+  input[type=text], input[type=time], input[type=number], select {
+    width: 100%; padding: 13px 14px; font-size: 16px;
+    background: var(--card); border: 1px solid var(--hairline);
+    border-radius: 12px; color: var(--text); outline: none;
+    color-scheme: dark;
+  }
+  .seg { display: flex; background: var(--card); border-radius: 12px; padding: 4px; gap: 4px; }
+  .seg button {
+    flex: 1; padding: 9px 0; border: none; border-radius: 9px;
+    background: none; color: var(--muted); font-size: 14px; font-weight: 500; cursor: pointer;
+  }
+  .seg button.on { background: var(--green-dim); color: #d9f5e8; }
+  .togglerow {
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--card); border-radius: 12px; padding: 13px 14px; margin-top: 6px;
+  }
+  .togglerow span { font-size: 15px; }
+  .togglerow small { display: block; color: var(--faint); font-size: 12px; margin-top: 2px; }
+  .switch {
+    width: 46px; height: 28px; border-radius: 14px; background: var(--hairline);
+    border: none; position: relative; cursor: pointer; flex-shrink: 0; transition: background .15s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px;
+    width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: left .15s;
+  }
+  .switch.on { background: var(--green); }
+  .switch.on::after { left: 21px; }
+  .savebtn {
+    width: 100%; margin-top: 26px; padding: 15px; border: none; border-radius: 14px;
+    background: var(--green); color: #0c1a12; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .delbtn {
+    width: 100%; margin-top: 12px; padding: 14px; border: none; border-radius: 14px;
+    background: none; color: #e06c6c; font-size: 15px; cursor: pointer;
+  }
+  .mrow { display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; }
+  .mrow + .mrow { border-top: 1px solid var(--hairline); }
+  .mrow .name { flex: 1; }
+  .mrow .sched { color: var(--muted); font-size: 13px; text-align: right; }
+  .toast {
+    position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%);
+    background: #26313c; color: var(--text); padding: 12px 18px; border-radius: 12px;
+    font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none;
+    max-width: 86vw; text-align: center; z-index: 10;
+  }
+  .toast.show { opacity: 1; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+
+<div id="view-today">
+  <div class="date" id="dateLine"></div>
+  <h1>Today</h1>
+  <div class="progress" id="progressLine"></div>
+  <div id="sections"></div>
+  <button class="newbtn" id="newBtn">+ New routine</button>
+  <button class="linkbtn" id="manageBtn">All routines</button>
+</div>
+
+<div id="view-manage" class="hidden">
+  <button class="backbtn" data-back>&larr; Today</button>
+  <h2>All routines</h2>
+  <div class="card" id="manageList"></div>
+  <div class="togglerow" style="margin-top:22px">
+    <span>Gentle nudges<small>A quiet buzz at the set time, while the app is open.</small></span>
+    <button class="switch" id="nudgeSwitch" role="switch" aria-label="Gentle nudges"></button>
+  </div>
+</div>
+
+<div id="view-form" class="hidden">
+  <button class="backbtn" data-back>&larr; Back</button>
+  <h2 id="formTitle">New routine</h2>
+  <label class="f">Name</label>
+  <input type="text" id="fName" placeholder="e.g. Fajr, Exercise, Laundry" autocomplete="off">
+  <label class="f">Time (optional)</label>
+  <input type="time" id="fTime">
+  <label class="f">Repeats</label>
+  <div class="seg" id="fRepeat">
+    <button data-v="daily" class="on">Daily</button>
+    <button data-v="weekly">Weekly</button>
+    <button data-v="monthly">Monthly</button>
+  </div>
+  <div id="fWeekWrap" class="hidden">
+    <label class="f">On which day</label>
+    <select id="fWeekday">
+      <option value="1">Monday</option><option value="2">Tuesday</option>
+      <option value="3">Wednesday</option><option value="4">Thursday</option>
+      <option value="5">Friday</option><option value="6">Saturday</option>
+      <option value="0">Sunday</option>
+    </select>
+  </div>
+  <div id="fMonthWrap" class="hidden">
+    <label class="f">On which day of the month</label>
+    <input type="number" id="fMonthday" min="1" max="31" placeholder="e.g. 30">
+  </div>
+  <div class="togglerow" style="margin-top:18px">
+    <span>Optional<small>Shows under Optional, never counts against the day.</small></span>
+    <button class="switch" id="fOptional" role="switch" aria-label="Optional"></button>
+  </div>
+  <button class="savebtn" id="saveBtn">Save</button>
+  <button class="delbtn hidden" id="delBtn">Delete this routine</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = "routine.v1";
+  var state = load();
+
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.routines)) return s;
+    } catch (e) {}
+    return { routines: [], done: {}, nudges: false, lastNudge: {} };
+  }
+  function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+  function todayKey(d) { d = d || new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function doneToday() { return state.done[todayKey()] || []; }
+  function isDone(id) { return doneToday().indexOf(id) !== -1; }
+  function fmtTime(t) {
+    if (!t) return "";
+    var p = t.split(":"), h = +p[0], m = p[1], ap = h >= 12 ? "pm" : "am", hh = h % 12 || 12;
+    return hh + ":" + m + " " + ap;
+  }
+  function occursOn(r, d) {
+    if (r.repeat === "weekly") return +r.weekday === d.getDay();
+    if (r.repeat === "monthly") {
+      var last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      return Math.min(+r.monthday || 1, last) === d.getDate();
+    }
+    return true; // daily
+  }
+  function schedLabel(r) {
+    var t = r.time ? " · " + fmtTime(r.time) : "";
+    var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    if (r.repeat === "weekly") return days[+r.weekday] + t;
+    if (r.repeat === "monthly") return "Day " + (r.monthday || 1) + t;
+    return "Daily" + t;
+  }
+
+  // ---------- views ----------
+  var views = { today: el("view-today"), manage: el("view-manage"), form: el("view-form") };
+  function el(id) { return document.getElementById(id); }
+  function show(name) {
+    for (var k in views) views[k].classList.toggle("hidden", k !== name);
+    window.scrollTo(0, 0);
+    if (name === "today") renderToday();
+    if (name === "manage") renderManage();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-back]"), function (b) {
+    b.addEventListener("click", function () { show("today"); });
+  });
+
+  // ---------- today ----------
+  function renderToday() {
+    var now = new Date();
+    el("dateLine").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+
+    var todays = state.routines.filter(function (r) { return occursOn(r, now); });
+    var required = todays.filter(function (r) { return !r.optional; });
+    var doneCount = required.filter(function (r) { return isDone(r.id); }).length;
+    el("progressLine").innerHTML = required.length
+      ? "<b>" + doneCount + " of " + required.length + "</b> done"
+      : "Nothing scheduled today";
+
+    var nowMin = now.getHours() * 60 + now.getMinutes();
+    function mins(r) { if (!r.time) return null; var p = r.time.split(":"); return +p[0] * 60 + +p[1]; }
+    function undone(r) { return !isDone(r.id); }
+    function byTime(a, b) { return (mins(a) == null ? 9999 : mins(a)) - (mins(b) == null ? 9999 : mins(b)); }
+
+    var req = required.slice().sort(byTime);
+    var opt = todays.filter(function (r) { return r.optional; }).sort(byTime);
+
+    // Now: due or starting within the hour, plus untimed. Later: everything after.
+    var nowList = req.filter(function (r) { var m = mins(r); return m == null || m <= nowMin + 60; });
+    var laterList = req.filter(function (r) { var m = mins(r); return m != null && m > nowMin + 60; });
+    var doneList = req.concat(opt).filter(function (r) { return isDone(r.id); });
+
+    var html = "";
+    html += section("Now", nowList.filter(undone), "Nothing due right now.");
+    html += section("Later", laterList.filter(undone), null);
+    html += section("Optional", opt.filter(undone), null);
+    html += section("Done today", doneList, null, true);
+    el("sections").innerHTML = html;
+
+    Array.prototype.forEach.call(el("sections").querySelectorAll(".row"), function (rowEl) {
+      rowEl.addEventListener("click", function () { toggleDone(rowEl.getAttribute("data-id")); });
+    });
+  }
+  function section(label, items, emptyText, doneSection) {
+    if (!items.length && !emptyText) return "";
+    var rows = items.map(function (r) {
+      return '<div class="row' + (isDone(r.id) ? " done" : "") + '" data-id="' + r.id + '">' +
+        '<div class="circle"></div>' +
+        '<div class="name">' + esc(r.name) + "</div>" +
+        '<div class="time">' + (r.time ? fmtTime(r.time) : "anytime") + "</div></div>";
+    }).join("");
+    if (!rows) rows = '<div class="row"><div class="empty">' + emptyText + "</div></div>";
+    return '<div class="section-label">' + label + '</div><div class="card">' + rows + "</div>";
+  }
+  function esc(s) { return s.replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  function toggleDone(id) {
+    var k = todayKey(), list = state.done[k] || (state.done[k] = []);
+    var i = list.indexOf(id);
+    if (i === -1) list.push(id); else list.splice(i, 1);
+    save();
+    renderToday();
+  }
+
+  // ---------- manage ----------
+  function renderManage() {
+    var list = el("manageList");
+    if (!state.routines.length) {
+      list.innerHTML = '<div class="row"><div class="empty">No routines yet. Add your first one.</div></div>';
+    } else {
+      var sorted = state.routines.slice().sort(function (a, b) { return a.name.localeCompare(b.name); });
+      list.innerHTML = sorted.map(function (r) {
+        return '<div class="mrow" data-id="' + r.id + '">' +
+          '<div class="name">' + esc(r.name) + "</div>" +
+          '<div class="sched">' + schedLabel(r) + (r.optional ? " · optional" : "") + "</div></div>";
+      }).join("");
+      Array.prototype.forEach.call(list.querySelectorAll(".mrow"), function (rowEl) {
+        rowEl.addEventListener("click", function () { openForm(rowEl.getAttribute("data-id")); });
+      });
+    }
+    el("nudgeSwitch").classList.toggle("on", !!state.nudges);
+  }
+  el("nudgeSwitch").addEventListener("click", function () {
+    if (!state.nudges && "Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().then(function () {
+        state.nudges = !state.nudges; save(); renderManage();
+      });
+    } else {
+      state.nudges = !state.nudges; save(); renderManage();
+    }
+  });
+
+  // ---------- form ----------
+  var editingId = null;
+  el("newBtn").addEventListener("click", function () { openForm(null); });
+  el("manageBtn").addEventListener("click", function () { show("manage"); });
+
+  function openForm(id) {
+    editingId = id;
+    var r = id ? state.routines.filter(function (x) { return x.id === id; })[0] : null;
+    el("formTitle").textContent = r ? "Edit routine" : "New routine";
+    el("fName").value = r ? r.name : "";
+    el("fTime").value = r && r.time ? r.time : "";
+    setRepeat(r ? r.repeat : "daily");
+    el("fWeekday").value = r && r.weekday != null ? r.weekday : "1";
+    el("fMonthday").value = r && r.monthday ? r.monthday : "";
+    el("fOptional").classList.toggle("on", !!(r && r.optional));
+    el("delBtn").classList.toggle("hidden", !r);
+    show("form");
+  }
+  function currentRepeat() {
+    var on = el("fRepeat").querySelector(".on");
+    return on ? on.getAttribute("data-v") : "daily";
+  }
+  function setRepeat(v) {
+    Array.prototype.forEach.call(el("fRepeat").querySelectorAll("button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-v") === v);
+    });
+    el("fWeekWrap").classList.toggle("hidden", v !== "weekly");
+    el("fMonthWrap").classList.toggle("hidden", v !== "monthly");
+  }
+  Array.prototype.forEach.call(el("fRepeat").querySelectorAll("button"), function (b) {
+    b.addEventListener("click", function (e) { e.preventDefault(); setRepeat(b.getAttribute("data-v")); });
+  });
+  el("fOptional").addEventListener("click", function () { this.classList.toggle("on"); });
+
+  el("saveBtn").addEventListener("click", function () {
+    var name = el("fName").value.trim();
+    if (!name) { toast("Give it a name first."); return; }
+    var repeat = currentRepeat();
+    var r = editingId ? state.routines.filter(function (x) { return x.id === editingId; })[0] : { id: uid() };
+    r.name = name;
+    r.time = el("fTime").value || "";
+    r.repeat = repeat;
+    r.weekday = repeat === "weekly" ? +el("fWeekday").value : null;
+    r.monthday = repeat === "monthly" ? Math.max(1, Math.min(31, +el("fMonthday").value || 1)) : null;
+    r.optional = el("fOptional").classList.contains("on");
+    if (!editingId) state.routines.push(r);
+    save();
+    show("today");
+  });
+  el("delBtn").addEventListener("click", function () {
+    state.routines = state.routines.filter(function (x) { return x.id !== editingId; });
+    for (var k in state.done) state.done[k] = state.done[k].filter(function (id) { return id !== editingId; });
+    save();
+    show("today");
+  });
+
+  // ---------- nudges (while the app is open) ----------
+  function toast(msg) {
+    var t = el("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(function () { t.classList.remove("show"); }, 4000);
+  }
+  setInterval(function () {
+    if (!state.nudges) return;
+    var now = new Date(), hm = String(now.getHours()).padStart(2, "0") + ":" + String(now.getMinutes()).padStart(2, "0");
+    state.routines.forEach(function (r) {
+      if (!r.time || r.time !== hm || isDone(r.id) || !occursOn(r, now)) return;
+      var key = todayKey() + r.id;
+      if (state.lastNudge[key]) return;
+      state.lastNudge[key] = true; save();
+      toast("Time for: " + r.name);
+      if (navigator.vibrate) navigator.vibrate(200);
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(r.name, { body: "Time for this now." }); } catch (e) {}
+      }
+    });
+  }, 20000);
+
+  // ---------- start ----------
+  if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
+    navigator.serviceWorker.register("sw.js").catch(function () {});
+  }
+  if (location.hash === "#new") openForm(null);
+  else if (location.hash === "#manage") show("manage");
+  else show("today");
+})();
+</script>
+</body>
+</html>
